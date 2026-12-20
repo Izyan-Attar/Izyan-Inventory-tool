@@ -570,6 +570,8 @@ function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFract
 function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function save(){let j=JSON.stringify(db);try{localStorage.setItem(KEY,j)}catch(e){alert('Browser storage full/blocked! Download a backup now.')}idbPut('db',j);renderAll();scheduleCloudSync();updateSafetyBanner()}
 let cloudSyncTimer=null;
+// fetch that gives up after `ms` instead of hanging forever on a slow network / Apps Script
+async function cloudFetch(url,opt,ms){const ac=typeof AbortController!=='undefined'?new AbortController():null;const t=ac?setTimeout(()=>ac.abort(),ms||45000):null;try{return await fetch(url,Object.assign({},opt,ac?{signal:ac.signal}:{}))}catch(e){throw e&&e.name==='AbortError'?Error('Cloud took too long to answer (timeout)'):e}finally{if(t)clearTimeout(t)}}
 function scheduleCloudSync(){if(!db.settings.cloudUrl)return;clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(pushToCloud,1500)}
 // Coupons, marketing campaigns and the do-not-message list have no sheet of their own in the cloud backup,
 // so they travel as JSON text inside extra rows of the Settings sheet (split so no cell passes Google's 50,000-char limit).
@@ -598,19 +600,18 @@ function mergeCloudExtras(cs){
   }
   Object.keys(db.settings).forEach(k=>{if(/^extData(_\d+|Parts)$/.test(k))delete db.settings[k]});
 }
-async function pushToCloud(force){let url=(db.settings.cloudUrl||'').trim();if(!url)return;if(!force&&isFreshDb(db)&&!db.settings.cloudVerified){if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='⛔ Push blocked: this device has only demo/empty data. Use "Pull Latest from Cloud" first so the cloud data is not overwritten.';return}if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='Syncing to cloud…';try{let res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(cloudPayload())});let json=await res.json().catch(()=>({}));if(json&&json.ok===false)throw Error(json.error||'Unknown error from Apps Script');if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='✓ Last synced: '+new Date().toLocaleTimeString('en-IN');db.settings.lastCloudOk=Date.now();persistLocal();updateSafetyBanner()}catch(e){if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='Cloud sync failed (data is still saved locally; will retry on next change): '+e.message}}
+async function pushToCloud(force){let url=(db.settings.cloudUrl||'').trim();if(!url)return;if(!force&&isFreshDb(db)&&!db.settings.cloudVerified){if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='⛔ Push blocked: this device has only demo/empty data. Use "Pull Latest from Cloud" first so the cloud data is not overwritten.';return}if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='Syncing to cloud…';try{let res=await cloudFetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(cloudPayload())},60000);let json=await res.json().catch(()=>({}));if(json&&json.ok===false)throw Error(json.error||'Unknown error from Apps Script');if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='✓ Last synced: '+new Date().toLocaleTimeString('en-IN');db.settings.lastCloudOk=Date.now();persistLocal();updateSafetyBanner()}catch(e){if(typeof cloudStatus!=='undefined'&&cloudStatus)cloudStatus.textContent='Cloud sync failed (data is still saved locally; will retry on next change): '+e.message}}
 function saveCloudUrl(){db.settings.cloudUrl=(cloudUrl.value||'').trim();let fresh=isFreshDb(db);persistLocal();idbPut('db',JSON.stringify(db));if(fresh&&db.settings.cloudUrl){alert('Cloud URL saved. This device has no data yet, so nothing was pushed. Now pulling your data FROM the cloud…');pullFromCloud(true);return}
  renderAll();alert('Cloud backend URL saved.');if(db.settings.cloudUrl){db.settings.cloudVerified=true;cloudSyncNow()}}
 function cloudSyncNow(){if(!db.settings.cloudUrl)return alert('Paste your Apps Script Web App URL first');clearTimeout(cloudSyncTimer);if(isFreshDb(db)){if(!confirm('⚠️ This device has NO verified data (fresh/starter data only). Pushing will OVERWRITE your cloud backup with it.\n\nPress Cancel and use "Pull Latest from Cloud" instead, unless you really want to start over.\n\nOverwrite cloud anyway?'))return;db.settings.freshSeed=false;persistLocal();pushToCloud(true);return}pushToCloud()}
-async function pullFromCloud(skipConfirm,silent){
+async function pullFromCloud(skipConfirm,silent,preloaded){
   let url=(db.settings.cloudUrl||'').trim();
   if(!url)return alert('Paste your Apps Script Web App URL first');
   if(!(skipConfirm===true||isFreshDb(db))&&!confirm('This will replace ALL local data on this device with the latest data from the cloud. Any changes made on this device since the last sync will be lost. Continue?'))return;
   if(cloudStatus)cloudStatus.textContent='Pulling from cloud…';
   try{
-    let sep=url.includes('?')?'&':'?';
-    let res=await fetch(url+sep+'action=pull',{cache:'no-store'});
-    let json=await res.json();
+    let json=preloaded;
+    if(!json){let sep=url.includes('?')?'&':'?';let res=await cloudFetch(url+sep+'action=pull',{cache:'no-store'},60000);json=await res.json()}
     if(!json.ok)throw Error(json.error||'Unknown error from cloud');
     let d=json.data||{};
     db.products=d.products||[];
@@ -2101,7 +2102,7 @@ function tabSync(id){document.querySelectorAll('#tabbar button[data-t]').forEach
 // Every push carries a time stamp (settings.syncStamp); a pull only happens when the cloud stamp is newer.
 // ============================================================
 (function(){
-  const DIRTY_KEY='izyan_bm_pending',EVERY=3*60*1000;
+  const DIRTY_KEY='izyan_bm_pending',EVERY=90*1000;
   const isDirty=()=>{try{return localStorage.getItem(DIRTY_KEY)==='1'}catch(e){return false}};
   const setDirty=v=>{try{v?localStorage.setItem(DIRTY_KEY,'1'):localStorage.removeItem(DIRTY_KEY)}catch(e){}};
   let busy=false,lastMsg='';
@@ -2119,14 +2120,23 @@ function tabSync(id){document.querySelectorAll('#tabbar button[data-t]').forEach
   scheduleCloudSync=function(){if(db&&db.settings.cloudUrl){setDirty(true);refreshChip()}return origSchedule.apply(this,arguments)};
   // stamp every push; clear "pending" only when the push really succeeded
   const origPush=pushToCloud;
+  let pushing=false,again=false,retryTimer=null,retryWait=15000;
   pushToCloud=async function(force){
     if(!db||!db.settings.cloudUrl)return origPush.apply(this,arguments);
     if(!navigator.onLine){setDirty(true);refreshChip();return}
-    const before=db.settings.lastCloudOk,prevStamp=db.settings.syncStamp;
-    db.settings.syncStamp=Date.now();
-    await origPush.apply(this,arguments);
-    if(db.settings.lastCloudOk!==before){setDirty(false);persistLocal()}else{db.settings.syncStamp=prevStamp}
-    refreshChip();
+    if(pushing){again=true;return}            // a push is already running: send once more when it ends
+    pushing=true;clearTimeout(retryTimer);
+    try{
+      do{
+        again=false;
+        const before=db.settings.lastCloudOk,prevStamp=db.settings.syncStamp;
+        db.settings.syncStamp=Date.now();
+        await origPush.apply(this,arguments);
+        if(db.settings.lastCloudOk!==before){if(!again)setDirty(false);persistLocal();retryWait=15000}
+        else{db.settings.syncStamp=prevStamp;again=false;   // failed: try again by itself, waiting a bit longer each time
+          retryTimer=setTimeout(()=>{if(isDirty())pushToCloud()},retryWait);retryWait=Math.min(retryWait*2,120000)}
+      }while(again);
+    }finally{pushing=false;refreshChip()}
   };
   async function autoSync(manual){
     if(busy||!db)return;const url=(db.settings.cloudUrl||'').trim();
@@ -2140,10 +2150,10 @@ function tabSync(id){document.querySelectorAll('#tabbar button[data-t]').forEach
       if(isFreshDb(db)&&!db.settings.cloudVerified){chip('⬇ Loading…','warn');await pullFromCloud(true,true);return}
       // 3) compare stamps: pull only if the cloud has something newer than this device
       chip('🔄 Checking…','');
-      const res=await fetch(url+(url.includes('?')?'&':'?')+'action=pull',{cache:'no-store'});const json=await res.json();
+      const res=await cloudFetch(url+(url.includes('?')?'&':'?')+'action=pull',{cache:'no-store'},45000);const json=await res.json();
       if(!json.ok)throw Error(json.error||'cloud error');
       const cloudStamp=Number(json.data&&json.data.settings&&json.data.settings.syncStamp)||0,localStamp=Number(db.settings.syncStamp)||0;
-      if(cloudStamp>localStamp&&!isDirty()){chip('⬇ Updating…','warn');await pullFromCloud(true,true);db.settings.syncStamp=cloudStamp;persistLocal()}
+      if(cloudStamp>localStamp&&!isDirty()){chip('⬇ Updating…','warn');await pullFromCloud(true,true,json);db.settings.syncStamp=cloudStamp;persistLocal()}
       else{db.settings.lastCloudOk=Date.now();persistLocal()}
     }catch(e){chip('⚠️ Sync failed','err');if(manual)alert('Sync failed: '+e.message+'\nYour data is still saved on this phone.');busy=false;return}
     finally{if(busy){busy=false;if(lastMsg!=='⚠️ Sync failed')refreshChip()}}
