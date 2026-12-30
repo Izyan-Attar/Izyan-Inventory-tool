@@ -1717,6 +1717,25 @@ function applyCostSheetNov1(){
   setTimeout(()=>alert(`✅ Attar cost price updated for ${done.length} products.`+(miss.length?`\n\n⚠️ Not found in Products (add cost manually): ${miss.join(', ')}`:'')+`\n\nOld bills' cost & profit recalculated with these prices.`),800);
 }
 applyCostSheetNov1();
+// Cost prices received on 30 Dec 2026 (Abu) — set once, then recalculate old bills' cost & profit.
+function applyCostSheetDec30(){
+  if(db.settings.costSheetDec30V1||isFreshDb(db))return;
+  const C=[[['Dove'],240,25],[['Hawas Intense','Hawas intense'],225,25],[['Chandan'],600,25],[['Ombre Nomad'],175,25],[['Sports Club'],175,25],
+  [['Desert Oud','Dessert Oud'],225,25],[['Polo Sport'],150,25],[['Ferrari','Frerrari'],150,25],[['Jaguar Black','Jagguar Black','Jaguar'],150,25],
+  [['Tuscan Leather'],175,25],[['Club de Nuit','Club De Nuit'],150,25],[['White Oud'],150,25],[['Jannatul Firdous','Jannat ul Firdous','Jannatul Firdaus'],150,25],
+  [['Chanel No. 5','Chanel No 5','Channel No. 5','Channel No.5','Chanel No.5','Chanel 5'],150,25],[['Arba Wardat'],200,25],
+  [['Bleu D Channel','Bleu D Chanel','Bleu de Chanel','Blue de Chanel'],240,30]];
+  const nn=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  let done=[],miss=[];
+  C.forEach(([names,amt,g])=>{let keys=names.map(nn),ps=db.products.filter(x=>isAttar(x)&&keys.includes(nn(x.name)));
+    if(!ps.length){miss.push(names[0]);return}
+    ps.forEach(p=>{p.purchaseAmt=amt;p.purchaseQty=g;p.purchase=amt/g;done.push(p.name)})});
+  recomputeAllSaleCosts();
+  db.settings.costSheetDec30V1=new Date().toISOString();db.settings.costSheetDec30Missing=miss;
+  persistLocal();scheduleCloudSync();
+  setTimeout(()=>alert(`✅ New attar cost prices (30 Dec) updated for ${done.length} products.`+(miss.length?`\n\n⚠️ Not found in Products (add cost manually): ${miss.join(', ')}`:'')+`\n\nOld bills' cost & profit recalculated.`),1200);
+}
+applyCostSheetDec30();
 // Bottle + label cost added to every Attar/Perfume sale (1 Nov 2026) — recalculate old bills once.
 function applyPackCostV1(){
   if(db.settings.packCostV1||isFreshDb(db))return;
