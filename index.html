@@ -1724,7 +1724,8 @@ function applyCostSheetDec30(){
   [['Desert Oud','Dessert Oud'],225,25],[['Polo Sport'],150,25],[['Ferrari','Frerrari'],150,25],[['Jaguar Black','Jagguar Black','Jaguar'],150,25],
   [['Tuscan Leather'],175,25],[['Club de Nuit','Club De Nuit'],150,25],[['White Oud'],150,25],[['Jannatul Firdous','Jannat ul Firdous','Jannatul Firdaus'],150,25],
   [['Chanel No. 5','Chanel No 5','Channel No. 5','Channel No.5','Chanel No.5','Chanel 5'],150,25],[['Arba Wardat'],200,25],
-  [['Bleu D Channel','Bleu D Chanel','Bleu de Chanel','Blue de Chanel'],240,30]];
+  [['Bleu D Channel','Bleu D Chanel','Bleu de Chanel','Blue de Chanel'],240,30],
+  [['David Off Champion','David off Champion','Davidoff Champion','Champion'],200,25]];
   const nn=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   let done=[],miss=[];
   C.forEach(([names,amt,g])=>{let keys=names.map(nn),ps=db.products.filter(x=>isAttar(x)&&keys.includes(nn(x.name)));
