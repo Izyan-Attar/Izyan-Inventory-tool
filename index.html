@@ -264,6 +264,16 @@
 .gw-info{font-size:12.5px;color:#334155;margin-top:6px;min-height:18px}
 @media(max-width:760px){.gw-stats{grid-template-columns:1fr 1fr}.gw-stat .v{font-size:17px}.gw-grid{grid-template-columns:repeat(12,46px)}}
 .obWeb{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;background:#ecfeff;color:#0e7490;border:1px solid #a5f3fc;margin-top:4px}
+.pcHint{margin:-4px 0 10px;font-size:13px;opacity:.75}
+#pcPct{margin:-2px 0 10px}#pcPct button{font-size:12px;padding:5px 10px}
+.pcChips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.pcChips button{border:1px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:18px;padding:6px 12px;font-size:13px;cursor:pointer}
+.pcChips button.on{background:var(--brand,#5e1424);color:#fff;border-color:transparent}
+.pcOut{margin-top:12px;border:1px solid var(--line,#e5d5d0);border-radius:12px;padding:10px 14px;background:rgba(201,162,79,.06)}
+.pcRow{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:14px;border-bottom:1px dashed rgba(0,0,0,.08)}
+.pcRow:last-child{border-bottom:0}.pcRow.pcTot{font-size:16px;font-weight:700;border-top:1.5px solid var(--line,#ccc);margin-top:4px;padding-top:8px}
+.pcRow.pcPos b{color:#1f8a4c}.pcRow.pcNeg b{color:#c0392b}
+.pcWarn{margin-top:8px;font-size:12.5px;color:#a15c00;line-height:1.5}
 </style>
 <style id="izyanTheme">
 @font-face{font-family:"Jost";src:url(fonts/Jost_400Regular.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -366,7 +376,7 @@ body{font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;background
 <div class="hm-sec"><b>Today</b><a onclick="show('sales')">See all</a></div><div class="hm-feed" id="hmFeed"></div></div>
 <div class="top"><div><h1>Dashboard</h1><p>IZYAN Attar & Perfumes — daily business control</p></div><button class="btn" onclick="openSale()">+ New Sale</button></div>
 <div class="cards"><div class="card"><div class="label">Today's Sales</div><div class="value" id="dTodaySales">₹0</div><div class="sub" id="dTodayCount">0 invoices</div></div><div class="card"><div class="label">Stock Value</div><div class="value" id="dStock">₹0</div><div class="sub">At purchase cost</div></div><div class="card"><div class="label">Profit — This Month</div><div class="value" id="dProfit">₹0</div><div class="sub">After product cost & expenses</div></div><div class="card"><div class="label">Receivables</div><div class="value" id="dReceivable">₹0</div><div class="sub">Customer outstanding</div></div></div>
-<div class="grid2"><div class="panel"><h2>Quick Actions</h2><div class="quick"><button onclick="openPOS()"><b>⚡ Quick Bill</b><span>POS-style fast billing</span></button><button onclick="openSale()"><b>💰 New Sale</b><span>Multi-item invoice</span></button><button onclick="openPurchase()"><b>📦 New Purchase</b><span>Increase stock</span></button><button onclick="openPhotoStockIn()"><b>📸 Add Stock with Photo</b><span>View photo while entering</span></button><button onclick="openPayment('in')"><b>💵 Receive Payment</b><span>Customer outstanding</span></button><button onclick="openPayment('out')"><b>💳 Pay Supplier</b><span>Supplier outstanding</span></button><button onclick="openExpense()"><b>🧾 Add Expense</b><span>Track business cost</span></button><button onclick="show('reports')"><b>📊 Reports</b><span>See performance</span></button></div></div><div class="panel"><h2>Stock Alerts</h2><div id="dashLow"></div></div></div>
+<div class="grid2"><div class="panel"><h2>Quick Actions</h2><div class="quick"><button onclick="openPOS()"><b>⚡ Quick Bill</b><span>POS-style fast billing</span></button><button onclick="openSale()"><b>💰 New Sale</b><span>Multi-item invoice</span></button><button onclick="openPurchase()"><b>📦 New Purchase</b><span>Increase stock</span></button><button onclick="openPhotoStockIn()"><b>📸 Add Stock with Photo</b><span>View photo while entering</span></button><button onclick="openPayment('in')"><b>💵 Receive Payment</b><span>Customer outstanding</span></button><button onclick="openPayment('out')"><b>💳 Pay Supplier</b><span>Supplier outstanding</span></button><button onclick="openExpense()"><b>🧾 Add Expense</b><span>Track business cost</span></button><button onclick="openPerfumeCost()"><b>🧪 Perfume Cost</b><span>Bottle + oil + alcohol</span></button><button onclick="show('reports')"><b>📊 Reports</b><span>See performance</span></button></div></div><div class="panel"><h2>Stock Alerts</h2><div id="dashLow"></div></div></div>
 <div class="panel" style="margin-top:15px"><h2>Recent Sales</h2><div class="tablewrap"><table class="table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th></tr></thead><tbody id="dashSales"></tbody></table></div></div>
 </section>
 
@@ -648,6 +658,72 @@ function secretSet(el,text){if(!el)return;el.dataset.secret='1';el.style.cursor=
 function ownerUnlock(){let first=!db.settings.ownerPinHash;modalContent.innerHTML=`<h2>🔒 ${first?'Set Owner PIN':'Owner PIN'}</h2><div class="sub" style="margin-bottom:12px">${first?'Choose a 4–8 digit PIN. Only you should know it — it is needed to see profit, stock value and purchase cost.':'Enter your PIN to view profit & cost (hides again after 60 seconds).'}</div><div class="formgrid"><div class="field full"><input id="opPin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"></div>${first?'<div class="field full"><input id="opPin2" type="password" inputmode="numeric" autocomplete="off" placeholder="Repeat PIN"></div>':''}</div><div class="actions"><button class="btn light" onclick="closeModal()">Cancel</button><button class="btn" onclick="ownerPinSubmit(${first})">${first?'Set PIN':'Unlock'}</button></div>`;modal.classList.add('show');setTimeout(()=>document.getElementById('opPin')?.focus(),50)}
 async function ownerPinSubmit(first){let a=(document.getElementById('opPin')?.value||'').trim();if(!/^\d{4,8}$/.test(a))return alert('PIN must be 4–8 digits');if(first){if(a!==(document.getElementById('opPin2')?.value||'').trim())return alert('PINs do not match');db.settings.ownerPinHash=await pinHash(a);persistLocal();scheduleCloudSync()}else if(await pinHash(a)!==db.settings.ownerPinHash)return alert('Wrong PIN');closeModal();ownerUnlocked=true;renderAll();clearTimeout(ownerLockTimer);ownerLockTimer=setTimeout(ownerLock,60000)}
 function ownerLock(){ownerUnlocked=false;clearTimeout(ownerLockTimer);renderAll()}
+// ---- Perfume cost calculator: bottle size + oil (ml) + alcohol (ml) -> real cost per bottle ----
+function pcSettings(){let s=db.settings.perfCalc;if(!s||typeof s!=='object')s=db.settings.perfCalc={};
+  s.bottle=Object.assign({20:60,30:0,50:0,100:0},s.bottle||{});if(s.label==null)s.label=10;
+  if(s.alcRate==null)s.alcRate=0.2; // ₹100 per 500 ml (Abu, 30 Dec 2026); edit in the calculator, it is remembered
+  return s}
+function openPerfumeCost(){
+  const st=pcSettings();
+  const oils=db.products.filter(isAttar).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const opt=oils.map(o=>{const r=+o.purchase||0;return `<option value="${o.id}" ${st.lastOil===o.id?'selected':''}>${esc(o.name)} — ${r>0?money(r)+'/g':'cost missing'}</option>`}).join('');
+  modalContent.innerHTML=`<h2>🧪 Perfume Cost Calculator</h2>
+  <p class="pcHint">Bottle size, oil aur alcohol daalo: ek bottle ki asli lagat turant dikhegi.</p>
+  <div class="field"><label>Bottle size</label><div class="pcChips" id="pcSizes">${[20,30,50,100].map(v=>`<button type="button" data-v="${v}">${v} ml</button>`).join('')}<input id="pcSize" type="number" min="1" step="1" value="${st.lastSize||20}" style="width:90px"> <span>ml</span></div></div>
+  <div class="field"><label>Fragrance oil</label><select id="pcOil"><option value="">— Manual rate —</option>${opt}</select></div>
+  <div class="formgrid" style="margin-top:10px">
+   <div class="field"><label>Oil rate (₹ per g)</label><input id="pcOilRate" type="number" min="0" step="0.01"></div>
+   <div class="field"><label>Oil quantity (ml)</label><input id="pcOilMl" type="number" min="0" step="0.5"></div>
+  </div>
+  <div class="pcChips" id="pcPct"></div>
+  <div class="formgrid">
+   <div class="field"><label>Alcohol (ml)</label><input id="pcAlcMl" type="number" min="0" step="0.5"></div>
+   <div class="field"><label>Alcohol rate (₹ per ml)</label><input id="pcAlcRate" type="number" min="0" step="0.01" value="${st.alcRate}"></div>
+   <div class="field"><label>Bottle cost (₹ / piece)</label><input id="pcBottle" type="number" min="0" step="1"></div>
+   <div class="field"><label>Label / box (₹)</label><input id="pcLabel" type="number" min="0" step="1" value="${st.label}"></div>
+   <div class="field"><label>Selling price (₹) · optional</label><input id="pcSell" type="number" min="0" step="1" value="${st.lastSell||''}"></div>
+  </div>
+  <div id="pcOut" class="pcOut"></div>
+  <div class="actions" style="margin-top:12px"><button class="btn" onclick="closeModal()">Close</button></div>`;
+  modal.classList.add('show');
+  const $=id=>document.getElementById(id);let alcTouched=false;
+  const size=()=>Math.max(0,+$('pcSize').value||0);
+  function setSize(v){$('pcSize').value=v;st.lastSize=v;$('pcBottle').value=st.bottle[v]!=null?st.bottle[v]:'';
+    document.querySelectorAll('#pcSizes button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+v));
+    $('pcPct').innerHTML=[15,20,25,30].map(pc=>`<button type="button" data-ml="${+(v*pc/100).toFixed(1)}">${pc}% · ${+(v*pc/100).toFixed(1)} ml</button>`).join('');
+    if(!(+$('pcOilMl').value))$('pcOilMl').value=+(v*0.25).toFixed(1);
+    alcTouched=false;fillAlc();calc()}
+  function fillAlc(){if(!alcTouched)$('pcAlcMl').value=Math.max(0,+(size()-(+$('pcOilMl').value||0)).toFixed(1))}
+  function pickOil(){const o=db.products.find(x=>x.id===$('pcOil').value);if(o){$('pcOilRate').value=+(+o.purchase||0).toFixed(2)}st.lastOil=$('pcOil').value||'';calc()}
+  function calc(){
+    const sz=size(),oilMl=+$('pcOilMl').value||0,alcMl=+$('pcAlcMl').value||0,oilR=+$('pcOilRate').value||0,alcR=+$('pcAlcRate').value||0,
+      bottle=+$('pcBottle').value||0,label=+$('pcLabel').value||0,sell=+$('pcSell').value||0;
+    const oilC=oilMl*oilR,alcC=alcMl*alcR,total=oilC+alcC+bottle+label,fill=oilMl+alcMl,conc=fill?oilMl/fill*100:0;
+    let warn=[];
+    if(sz&&Math.abs(fill-sz)>0.05)warn.push(`Oil + alcohol = ${+fill.toFixed(1)} ml, bottle ${sz} ml hai`);
+    if(!oilR)warn.push('Oil ka rate 0 hai: product ki cost daalo ya manual rate likho');
+    if(!bottle)warn.push('Bottle ka cost daalo');
+    const sug=total>0?Math.ceil((total/0.3)/50)*50-1:0;
+    let prof='';if(sell>0){const pr=sell-total,m=pr/sell*100;prof=`<div class="pcRow ${pr<0?'pcNeg':'pcPos'}"><span>Profit @ ${money(sell)}</span><b>${money(Math.round(pr))} (${m.toFixed(1)}%)</b></div>`}
+    $('pcOut').innerHTML=`<div class="pcRow"><span>Oil · ${+oilMl.toFixed(1)} ml × ${money(oilR)}</span><b>${money(Math.round(oilC*100)/100)}</b></div>
+     <div class="pcRow"><span>Alcohol · ${+alcMl.toFixed(1)} ml × ${money(alcR)}</span><b>${money(Math.round(alcC*100)/100)}</b></div>
+     <div class="pcRow"><span>Bottle</span><b>${money(bottle)}</b></div><div class="pcRow"><span>Label / box</span><b>${money(label)}</b></div>
+     <div class="pcRow pcTot"><span>Total cost / bottle</span><b>${money(Math.round(total*100)/100)}</b></div>
+     <div class="pcRow"><span>Oil strength</span><b>${conc.toFixed(1)}%${conc>=25?' · long-lasting':conc>=15?' · EDP':' · light'}</b></div>
+     <div class="pcRow"><span>Cost per ml</span><b>${sz?money(Math.round(total/sz*100)/100):'—'}</b></div>${prof}
+     ${sug?`<div class="pcRow"><span>Suggested price (~70% margin)</span><b>${money(sug)}</b></div>`:''}
+     ${warn.length?`<div class="pcWarn">⚠️ ${warn.join('<br>⚠️ ')}</div>`:''}`;
+    // remember what was typed for next time
+    st.bottle[sz]=bottle;st.label=label;st.alcRate=alcR;st.lastSell=sell||'';clearTimeout(window.__pcSave);window.__pcSave=setTimeout(()=>{persistLocal();scheduleCloudSync()},1500)}
+  $('pcSizes').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSize(+b.dataset.v)});
+  $('pcPct').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('pcOilMl').value=b.dataset.ml;alcTouched=false;fillAlc();calc()}});
+  $('pcSize').addEventListener('input',()=>{const v=size();st.lastSize=v;$('pcBottle').value=st.bottle[v]!=null?st.bottle[v]:'';document.querySelectorAll('#pcSizes button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v));alcTouched=false;fillAlc();calc()});
+  $('pcOil').addEventListener('change',pickOil);
+  $('pcOilMl').addEventListener('input',()=>{fillAlc();calc()});
+  $('pcAlcMl').addEventListener('input',()=>{alcTouched=true;calc()});
+  ['pcOilRate','pcAlcRate','pcBottle','pcLabel','pcSell'].forEach(i=>$(i).addEventListener('input',calc));
+  setSize(st.lastSize||20);if($('pcOil').value)pickOil();
+}
 function closeModal(){modal.classList.remove('show');if(window.__photoPreviewUrl){URL.revokeObjectURL(window.__photoPreviewUrl);window.__photoPreviewUrl=null}}
 function attarAndRawNames(){return db.products.filter(p=>isAttar(p)||isRaw(p)).map(p=>p.name)}
 function openPhotoStockIn(){
