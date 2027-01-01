@@ -1814,6 +1814,14 @@ function applyCostSheetDec30(){
   setTimeout(()=>alert(`✅ New attar cost prices (30 Dec) updated for ${done.length} products.`+(miss.length?`\n\n⚠️ Not found in Products (add cost manually): ${miss.join(', ')}`:'')+`\n\nOld bills' cost & profit recalculated.`),1200);
 }
 applyCostSheetDec30();
+// Price change (1 Jan 2027, Abu): Musk Rajali 12ml attar Rs500 -> Rs600 (6ml = half). Old bills keep their old price.
+function applyPriceMuskRajaliJan27(){
+  if(db.settings.priceMuskRajaliJan27||isFreshDb(db))return;
+  const nn=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  db.products.filter(p=>isAttar(p)&&['muskrajali','muskrajjali','muskrajali12ml'].includes(nn(p.name))).forEach(p=>{p.attar12=600;p.attar6=300;p.selling=600});
+  db.settings.priceMuskRajaliJan27=new Date().toISOString();persistLocal();scheduleCloudSync();
+}
+applyPriceMuskRajaliJan27();
 // Bottle + label cost added to every Attar/Perfume sale (1 Nov 2026) — recalculate old bills once.
 function applyPackCostV1(){
   if(db.settings.packCostV1||isFreshDb(db))return;
